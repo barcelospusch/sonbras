@@ -12,6 +12,8 @@ export async function searchPredictions(filters, signal) {
     end,
     maxMagnitude,
     maxUncertaintyKm,
+    dynamicalClass = [],
+    dynamicalSubclass = [],
   } = filters;
   const data = await new PrecisePrediction().getData(
     {
@@ -24,6 +26,8 @@ export async function searchPredictions(filters, signal) {
       magnitude_drop_min: drop,
       magnitude_max: maxMagnitude ?? undefined,
       closestApproachUncertaintyKmMax: maxUncertaintyKm ?? undefined,
+      base_dynclass: dynamicalClass.length === 1 ? dynamicalClass[0] : undefined,
+      dynclass: dynamicalSubclass.length === 1 ? dynamicalSubclass[0] : undefined,
     },
     {
       limit: "all",
@@ -34,5 +38,10 @@ export async function searchPredictions(filters, signal) {
   // The LIneA geographic filter checks the corridor interior as well as its limits.
   // A second sampled-point geofilter can reject
   // a site inside a wide shadow. Do not intersect its incomplete result with LIneA's.
-  return filterSitePredictions(data, filters);
+  // LIneA documents a single value for each of these query parameters.
+  const matches = data.filter((event) =>
+    (dynamicalClass.length < 2 || dynamicalClass.includes(event.base_dynclass)) &&
+    (dynamicalSubclass.length < 2 || dynamicalSubclass.includes(event.dynclass)),
+  );
+  return filterSitePredictions(matches, filters);
 }

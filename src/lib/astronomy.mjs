@@ -91,3 +91,27 @@ export function starMagnitudePerSecond({ g_star, event_duration }) {
   const ratio = g_star / event_duration;
   return Number.isFinite(ratio) ? ratio : null;
 }
+
+const oacepExposure = (magnitude) => 10 ** (0.4 * (magnitude - 12.5));
+
+export function occultationQuality({ g_star, event_duration }) {
+  const duration = Number.isFinite(event_duration) ? event_duration : null;
+  if (!Number.isFinite(g_star)) {
+    return { quality: "unknown", duration, exposure: null, lower: null, upper: null };
+  }
+
+  const exposure = oacepExposure(g_star);
+  const lower = Math.max(0, oacepExposure(g_star - 0.2) - 0.2);
+  const upper = oacepExposure(g_star + 0.2) + 0.2;
+  if (![exposure, lower, upper].every(Number.isFinite)) {
+    return { quality: "unknown", duration, exposure: null, lower: null, upper: null };
+  }
+
+  let quality = "unknown";
+  if (duration > 0) {
+    if (duration < lower) quality = "poor";
+    else if (duration > upper) quality = "compatible";
+    else quality = "fair";
+  }
+  return { quality, duration, exposure, lower, upper };
+}

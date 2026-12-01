@@ -755,48 +755,36 @@ select:focus {
 }
 .auth-layout {
   display: grid;
-  grid-template-columns: 1fr 410px;
-  gap: 50px;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 410px);
+  gap: clamp(24px, 5vw, 64px);
   align-items: center;
+  max-width: 1040px;
   min-height: 70vh;
+  margin-inline: auto;
 }
-.auth-story {
-  position: relative;
-  min-height: 460px;
-  padding-top: 25px;
-  overflow: hidden;
-}
-.auth-story h1 {
-  font-size: 34px;
-  line-height: 1.5;
-  position: relative;
-  z-index: 2;
-  margin-top: 20px;
-}
-.auth-story p {
-  position: absolute;
-  bottom: 10px;
-  font-size: 12px;
-  max-width: 350px;
-}
-.auth-story .sky-art {
-  top: 110px;
+.auth-illustration .sky-art {
+  position: static;
+  display: block;
   width: 100%;
-  right: 0;
+  height: auto;
+  min-height: 0;
+}
+.auth-illustration .sky-art text {
+  display: none;
 }
 .auth-card {
-  padding: 31px;
+  padding: clamp(24px, 4vw, 36px);
   border: 1px solid #2c3e58;
   background: #111d2d;
   border-radius: 12px;
 }
-.auth-card h2 {
-  font-size: 24px;
-  margin-top: 17px;
+.auth-card h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  margin: 12px 0 24px;
 }
 .auth-card > p {
-  font-size: 12px;
-  margin: 8px 0 23px;
+  margin: 16px 0 0;
 }
 .auth-card .full {
   width: 100%;
@@ -823,13 +811,11 @@ select:focus {
   font-size: 10px;
 }
 .auth-card .auth-switch {
-  font-size: 11px;
   text-align: center;
   margin: 20px 0 0;
 }
 .auth-switch button {
-  margin-left: 5px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .back-link {
   display: inline-flex;
@@ -933,9 +919,9 @@ select:focus {
   border: 1px solid #2b3c53;
   background: #101a28;
   border-radius: 9px;
-  overflow: hidden;
 }
 .event-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -943,8 +929,15 @@ select:focus {
   gap: 20px;
   border-bottom: 1px solid #23334b;
 }
+.event-row:first-child {
+  border-radius: 8px 8px 0 0;
+}
 .event-row:last-child {
   border-bottom: 0;
+  border-radius: 0 0 8px 8px;
+}
+.event-row:only-child {
+  border-radius: 8px;
 }
 .event-row:hover {
   background: #192a42;
@@ -1009,6 +1002,33 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.event-quality {
+  display: inline-flex;
+  flex: none;
+}
+.event-quality-poor { color: #ef4444; }
+.event-quality-fair { color: #eab308; }
+.event-quality-compatible { color: #22c55e; }
+.event-quality-unknown { color: #9099a6; }
+.event-quality-tooltip {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 100%;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  max-width: calc(100% - 32px);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  visibility: hidden;
+}
+.event-quality:hover .event-quality-tooltip,
+.event-row:focus-visible .event-quality-tooltip {
+  visibility: visible;
 }
 .event-arrow {
   color: var(--accent-text);
@@ -1286,13 +1306,6 @@ select:focus {
   .site-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .auth-layout {
-    grid-template-columns: 1fr 360px;
-    gap: 25px;
-  }
-  .auth-story h1 {
-    font-size: 29px;
-  }
   .event-metric {
     width: 75px;
   }
@@ -1337,18 +1350,10 @@ select:focus {
   .auth-layout {
     grid-template-columns: 1fr;
     max-width: 450px;
-    margin: 20px auto;
-    gap: 15px;
+    min-height: auto;
+    margin: 24px auto;
   }
-  .auth-story {
-    min-height: 0;
-    padding: 0 0 15px;
-  }
-  .auth-story h1 {
-    font-size: 28px;
-  }
-  .auth-story p,
-  .auth-story .sky-art {
+  .auth-illustration {
     display: none;
   }
   .event-stats {
@@ -1577,12 +1582,6 @@ select:focus {
     display: block;
     margin: 5px 0 0;
     font-size: 8px;
-  }
-  .auth-card {
-    padding: 25px;
-  }
-  .auth-story h1 {
-    font-size: 26px;
   }
   .filter-panel {
     padding: 18px;
@@ -2957,7 +2956,7 @@ label select:focus {
   gap: 14px;
 }
 .prediction-filter-groups {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
 }
 .prediction-filters fieldset {
   min-width: 0;
@@ -2979,27 +2978,94 @@ label select:focus {
 .prediction-filter-fields label {
   justify-content: space-between;
 }
-.prediction-filter-fields input {
+.prediction-filter-fields input:not([type="checkbox"]) {
   width: 100%;
   min-width: 0;
   font-size: 14px;
+}
+.prediction-multiselect {
+  position: relative;
+  min-width: 0;
+}
+.prediction-multiselect summary {
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+}
+.prediction-multiselect summary::-webkit-details-marker {
+  display: none;
+}
+.prediction-multiselect-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.prediction-multiselect-value > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prediction-multiselect-value svg {
+  flex: none;
+}
+.prediction-multiselect-options {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  max-height: 16rem;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px #0004;
+}
+.prediction-filter-fields .prediction-multiselect-options label {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.prediction-multiselect-options label:hover {
+  background: var(--soft);
+}
+.prediction-multiselect-options input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent-text);
 }
 .prediction-filters .field-hint {
   margin: 10px 0 0;
 }
 .prediction-filter-actions,
-.prediction-filter-actions label {
+.prediction-filter-fields .prediction-night-filter {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .prediction-filter-actions {
-  justify-content: space-between;
-  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-top: 16px;
 }
-.prediction-filter-actions label {
+.prediction-filter-fields .prediction-night-filter {
   flex-direction: row;
+  justify-content: flex-start;
+  align-self: end;
+  min-height: 40px;
 }
 @media (max-width: 850px) {
   .prediction-filter-groups {

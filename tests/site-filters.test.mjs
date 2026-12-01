@@ -8,7 +8,11 @@ import {
 
 const defaults = {
   start: "2026-10-20",
-  end: "2026-10-27",
+  end: "2026-11-20",
+  object: "",
+  gaiaId: "",
+  dynamicalClass: [],
+  dynamicalSubclass: [],
   altitude: "20",
   azimuthStart: "",
   azimuthEnd: "",
@@ -21,11 +25,26 @@ const defaults = {
   night: true,
 };
 
+test("the default end date is one calendar month after the start", () => {
+  for (const [start, end] of [
+    ["2026-01-31", "2026-02-28"],
+    ["2028-01-31", "2028-02-29"],
+    ["2026-12-20", "2027-01-20"],
+  ]) {
+    const filters = readSiteFilters(new URLSearchParams({ startDate: start }), defaults);
+    assert.equal(filters.end, end);
+  }
+});
+
 test("site filter URLs restore all fields, including zero and disabled nighttime", () => {
   const filters = {
     ...defaults,
     start: "2026-11-01",
     end: "2026-11-03",
+    object: "1997 CU26",
+    gaiaId: "6234567890123456789",
+    dynamicalClass: ["Centaur", "Kuiper Belt Object"],
+    dynamicalSubclass: ["Centaur", "KBO>Resonant>11:2"],
     altitude: "0",
     azimuthStart: "350",
     azimuthEnd: "20",
@@ -56,6 +75,9 @@ test("site filter URLs restore all fields, including zero and disabled nighttime
     restored,
   );
   const query = parsePredictionQuery(request);
+  for (const key of ["object", "gaiaId", "dynamicalClass", "dynamicalSubclass"]) {
+    assert.deepEqual(query[key], filters[key]);
+  }
   assert.equal(query.altitude, 0);
   assert.equal(query.azimuthStart, 350);
   assert.equal(query.azimuthEnd, 20);

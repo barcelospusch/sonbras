@@ -1,7 +1,9 @@
+import { readDynamicalFilter } from "./dynamical-filters.mjs";
+
 export class PredictionQueryError extends Error {}
 
 export function predictionSearchParams(site, filters) {
-  return new URLSearchParams({
+  const params = new URLSearchParams({
     latitude: String(site.latitude),
     longitude: String(site.longitude),
     radius: String(site.radiusKm),
@@ -16,8 +18,14 @@ export function predictionSearchParams(site, filters) {
     azimuthEnd: filters.azimuthEnd ?? "",
     maxBodyMagnitude: filters.maxBodyMagnitude ?? "",
     maxStarMagnitudePerSecond: filters.maxStarMagnitudePerSecond ?? "",
+    object: filters.object ?? "",
+    gaiaId: filters.gaiaId ?? "",
     night: String(filters.night),
   });
+  for (const key of ["dynamicalClass", "dynamicalSubclass"]) {
+    for (const value of filters[key] ?? []) params.append(key, value);
+  }
+  return params;
 }
 
 /** @param {URLSearchParams} p */
@@ -38,6 +46,13 @@ export function parsePredictionQuery(p) {
   const azimuthEnd = optionalNumber("azimuthEnd");
   const maxBodyMagnitude = optionalNumber("maxBodyMagnitude");
   const maxStarMagnitudePerSecond = optionalNumber("maxStarMagnitudePerSecond");
+  const object = p.get("object")?.trim() ?? "";
+  const gaiaId = p.get("gaiaId")?.trim() ?? "";
+  const dynamicalClass = readDynamicalFilter(p, "dynamicalClass");
+  const dynamicalSubclass = readDynamicalFilter(p, "dynamicalSubclass");
+  if (gaiaId && !/^\d{1,19}$/.test(gaiaId)) {
+    throw new PredictionQueryError("Informe o ID Gaia com até 19 dígitos.");
+  }
   const start = p.get("start") || "",
     end = p.get("end") || "";
   const span = Date.parse(end) - Date.parse(start);
@@ -86,7 +101,12 @@ export function parsePredictionQuery(p) {
     azimuthEnd,
     maxBodyMagnitude,
     maxStarMagnitudePerSecond,
+    object,
+    gaiaId,
+    dynamicalClass,
+    dynamicalSubclass,
     includeWeather: p.get("includeWeather") === "true",
     night: p.get("night") !== "false",
   };
 }
+

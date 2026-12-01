@@ -7,7 +7,12 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarBlankIcon,
+  CaretDownIcon,
+  CheckCircleIcon,
   ClockIcon,
+  QuestionIcon,
+  WarningIcon,
+  XCircleIcon,
   ShootingStarIcon,
   CrosshairIcon,
   FunnelSimpleIcon,
@@ -28,24 +33,108 @@ import { number, utcDate } from "@/lib/format";
 import { eventId } from "@/lib/observations.mjs";
 import { readSiteFilters, writeSiteFilters } from "@/lib/site-filters.mjs";
 import { predictionSearchParams } from "@/lib/prediction-query.mjs";
-const numericFilters = [
+import { occultationQuality } from "@/lib/astronomy.mjs";
+import { dynamicalOptions } from "@/lib/dynamical-filters.mjs";
+
+const qualityIndicators = {
+  poor: ["Ruim", XCircleIcon],
+  fair: ["Razoável", WarningIcon],
+  compatible: ["Compatível", CheckCircleIcon],
+  unknown: ["Indeterminada", QuestionIcon],
+};
+
+function EventDurationQuality({ event, tooltipId }) {
+  const { quality, duration, exposure, lower, upper } = occultationQuality(event);
+  const [label, Icon] = qualityIndicators[quality];
+  const seconds = (value) => value === null ? "Indisponível" : `${number(value, 2)} s`;
+
+  return (
+    <span className={`event-quality event-quality-${quality}`}>
+      <Icon size={16} weight="fill" role="img" aria-label={`Qualidade: ${label}`} />
+      <span id={tooltipId} role="tooltip" className="event-quality-tooltip">
+        <span>Qualidade: {label}</span>
+        <span>Duração prevista: {seconds(duration)}</span>
+        <span>Exposição estimada: {seconds(exposure)}</span>
+        <span>Faixa razoável: {lower === null ? "Indisponível" : `${number(lower, 2)} a ${number(upper, 2)} s`}</span>
+      </span>
+    </span>
+  );
+}
+
+const targetFilters = [
+  { name: "object", label: "Nome ou designação", placeholder: "Ex.: Ceres ou 1997 CU26" },
+  { name: "gaiaId", label: "ID Gaia da estrela", inputMode: "numeric", pattern: "[0-9]{1,19}", placeholder: "ID completo" },
+];
+
+function DynamicalDropdown({ name, label, placeholder, selected, onChange }) {
+  const dropdownRef = useRef(null);
+  useEffect(() => {
+    const dropdown = dropdownRef.current;
+    const closeOutside = (event) => {
+      if (!dropdown.contains(event.target)) dropdown.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+  const selection = selected.length > 1 ? `${selected.length} selecionadas` : selected[0];
+  return (
+    <details
+      ref={dropdownRef}
+      className="prediction-multiselect"
+      name="prediction-dynamical-filters"
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          event.currentTarget.open = false;
+        }
+      }}
+      onKeyDown={(event) => {
+        const dropdown = event.currentTarget;
+        if (event.key === "Escape" && dropdown.open) {
+          event.stopPropagation();
+          dropdown.open = false;
+          dropdown.querySelector("summary").focus();
+        }
+      }}
+    >
+      <summary>
+        <span>{label}</span>
+        <span className="prediction-multiselect-value">
+          <span>{selection || placeholder}</span>
+          <CaretDownIcon size={16} aria-hidden="true" />
+        </span>
+      </summary>
+      <div className="prediction-multiselect-options" role="group" aria-label={label}>
+        {dynamicalOptions[name].map((option) => (
+          <label key={option}>
+            <input
+              type="checkbox"
+              checked={selected.includes(option)}
+              onChange={(event) => onChange(option, event.target.checked)}
+            />
+            <span>{option}</span>
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
+const horizonFilters = [
   { name: "altitude", label: "Altura mínima (°)", min: 0, max: 90, required: true },
   { name: "azimuthStart", label: "Azimute inicial (°)", min: 0, max: 360 },
   { name: "azimuthEnd", label: "Azimute final (°)", min: 0, max: 360 },
-  { name: "maxBodyMagnitude", label: "Magnitude máxima do corpo" },
-  { name: "maxStarMagnitudePerSecond", label: "Magnitude G da estrela por segundo (máx.)" },
+];
+const signalFilters = [
   { name: "duration", label: "Duração mínima (s)", min: 0, required: true },
   { name: "drop", label: "Queda mínima de magnitude", min: 0, required: true },
   { name: "maxMagnitude", label: "Magnitude máxima da estrela (G)" },
+  { name: "maxBodyMagnitude", label: "Magnitude máxima do corpo" },
+  { name: "maxStarMagnitudePerSecond", label: "Magnitude G / duração (máx.)" },
   {
     name: "maxUncertaintyKm",
     label: "Incerteza máxima da trajetória (km)",
     min: 0,
   },
 ];
-const day = (offset) =>
-  new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-
 function EventMapThumbnail({ id }) {
   const [unavailable, setUnavailable] = useState(false);
   return (
@@ -143,16 +232,15 @@ export function SitePage({ params, publicSite = false }) {
 function Predictions({ site, publicSite }) {
   const { observations } = useApp();
   const searchParams = useSearchParams();
-  const [defaults] = useState({
-    start: day(0),
-    end: day(7),
+  const [defaults] = useState(() => ({
+    start: new Date().toISOString().slice(0, 10),
     altitude: String(site.minObservationAltitude),
     duration: "0",
     drop: "0",
     maxMagnitude: "",
     maxUncertaintyKm: "",
     night: true,
-  });
+  }));
   const filters = readSiteFilters(
     new URLSearchParams(searchParams.toString()),
     defaults,
@@ -172,6 +260,32 @@ function Predictions({ site, publicSite }) {
     );
     updateUrl(next, !editingUrl.current);
     editingUrl.current = true;
+  }
+  function setFilterValue(name, value) {
+    setFilters((current) => ({ ...current, [name]: value }));
+  }
+  function toggleDynamicalFilter(name, option, checked) {
+    setFilters((current) => ({
+      ...current,
+      [name]: checked ? [...current[name], option] : current[name].filter((value) => value !== option),
+    }));
+  }
+  function numericFields(fields) {
+    return fields.map((field) => (
+      <label key={field.name}>
+        {field.label}
+        <input
+          type="number"
+          min={field.min}
+          max={field.max}
+          step="any"
+          required={field.required}
+          placeholder={field.required ? undefined : "Sem limite"}
+          value={filters[field.name]}
+          onChange={(event) => setFilterValue(field.name, event.target.value)}
+        />
+      </label>
+    ));
   }
   const [events, setEvents] = useState([]),
     [busy, setBusy] = useState(true),
@@ -249,12 +363,7 @@ function Predictions({ site, publicSite }) {
                       required
                       min={field.name === "end" ? filters.start : undefined}
                       value={filters[field.name]}
-                      onChange={(event) =>
-                        setFilters((current) => ({
-                          ...current,
-                          [field.name]: event.target.value,
-                        }))
-                      }
+                      onChange={(event) => setFilterValue(field.name, event.target.value)}
                     />
                   </label>
                 ))}
@@ -262,50 +371,66 @@ function Predictions({ site, publicSite }) {
               <p className="field-hint">Até 93 dias, incluindo a data final.</p>
             </fieldset>
             <fieldset>
-              <legend>Critérios da predição</legend>
+              <legend>Objeto e estrela</legend>
               <div className="prediction-filter-fields">
-                {numericFilters.map((field) => (
+                {targetFilters.map((field) => (
                   <label key={field.name}>
                     {field.label}
                     <input
-                      type="number"
-                      min={field.min}
-                      max={field.max}
-                      step="any"
-                      required={field.required}
-                      placeholder={field.required ? undefined : "Sem limite"}
+                      type="text"
+                      inputMode={field.inputMode}
+                      pattern={field.pattern}
+                      placeholder={field.placeholder}
                       value={filters[field.name]}
-                      onChange={(event) =>
-                        setFilters((current) => ({
-                          ...current,
-                          [field.name]: event.target.value,
-                        }))
-                      }
+                      onChange={(event) => setFilterValue(field.name, event.target.value)}
                     />
                   </label>
                 ))}
+                <DynamicalDropdown
+                  name="dynamicalClass"
+                  label="Classe dinâmica"
+                  placeholder="Todas as classes"
+                  selected={filters.dynamicalClass}
+                  onChange={(option, checked) => toggleDynamicalFilter("dynamicalClass", option, checked)}
+                />
+                <DynamicalDropdown
+                  name="dynamicalSubclass"
+                  label="Subclasse dinâmica"
+                  placeholder="Todas as subclasses"
+                  selected={filters.dynamicalSubclass}
+                  onChange={(option, checked) => toggleDynamicalFilter("dynamicalSubclass", option, checked)}
+                />
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Horizonte do sítio</legend>
+              <div className="prediction-filter-fields">
+                {numericFields(horizonFilters)}
+                <label className="checkbox-label prediction-night-filter">
+                  <input
+                    type="checkbox"
+                    checked={filters.night}
+                    onChange={(event) => setFilterValue("night", event.target.checked)}
+                  />
+                  Apenas eventos noturnos
+                </label>
               </div>
               <p className="field-hint">
                 O azimute parte do norte e aumenta no sentido horário. Para cruzar o norte,
                 use um início maior que o fim (350° a 20°, por exemplo).
               </p>
+            </fieldset>
+            <fieldset>
+              <legend>Duração, brilho e incerteza</legend>
+              <div className="prediction-filter-fields">
+                {numericFields(signalFilters)}
+              </div>
               <p className="field-hint">
-                A relação divide a magnitude G da estrela pela duração prevista do evento em segundos.
-                Os limites de magnitude do corpo, relação e incerteza exigem que a predição tenha os dados correspondentes.
+                A relação usa a magnitude Gaia G dividida pela duração em segundos.
               </p>
             </fieldset>
           </div>
           <div className="prediction-filter-actions">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={filters.night}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, night: e.target.checked }))
-                }
-              />
-              Apenas eventos noturnos
-            </label>
             <button className="button" disabled={busy}>
               <FunnelSimpleIcon size={18} />
               {busy ? "Buscando…" : "Aplicar filtros"}
@@ -361,6 +486,7 @@ function Predictions({ site, publicSite }) {
             {events.slice((page - 1) * 20, page * 20).map((event) => (
               <Link
                 className="event-row"
+                aria-describedby={`event-quality-${eventId(event)}`}
                 key={eventId(event)}
                 href={`/events/${encodeURIComponent(eventId(event))}?${publicSite ? "defaultSite" : "site"}=${encodeURIComponent(site.id)}`}
               >
@@ -401,6 +527,7 @@ function Predictions({ site, publicSite }) {
                   <strong>
                     <ClockIcon size={16} weight="duotone" />
                     {number(event.event_duration)} s
+                    <EventDurationQuality event={event} tooltipId={`event-quality-${eventId(event)}`} />
                   </strong>
                 </div>
                 <div className="event-metric">

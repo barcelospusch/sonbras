@@ -73,6 +73,9 @@ Os módulos usam ESM. O alias `@/*` aponta para `src/*` e está configurado em `
 | `/login`            | Entrar ou criar uma conta                           |
 | `/guide`            | Consultar o guia de observação                      |
 | `/about`            | Conhecer a plataforma                               |
+| `/politica-de-privacidade` | Consultar a Política de Privacidade |
+| `/politica-de-cookies` | Consultar a Política de Cookies |
+| `/termos-de-uso` | Consultar os Termos de Uso |
 
 A URL pública usa o nome de usuário. As rotas administrativas usam o UID do Firebase.
 
@@ -83,6 +86,7 @@ O navegador usa Firebase Auth e Firestore Web SDK. O e-mail também é armazenad
 ```text
 users/{uid}
   displayName, email, institution, username: string
+  publicEmail, orcid, lattes: string (opcionais)
   isPublic, isAdmin: boolean
   theme: dark | light | red
   updatedAt: Timestamp
@@ -103,16 +107,18 @@ defaultSites/{siteId}
 
 publicUsers/{uid}
   displayName, institution, username: string
+  publicEmail, orcid, lattes: string (opcionais)
   isPublic: boolean
   observations/{opaqueId}
     dateTime: Timestamp
     eventId, eventName, siteName, tag: string
+    defaultSiteId: string (opcional para marcações de sítios padrão)
 
 usernames/{username}
   uid: string
 ```
 
-O titular pode ler seus dados privados. Administradores também podem consultar perfis e sítios cadastrados. O perfil público pode incluir o e-mail de contato opcional informado em **Minha conta**. E-mail de autenticação, tema, coordenadas e identificadores de sítios pessoais ficam fora das cópias em `publicUsers`. Marcações de sítios padrão podem incluir o identificador público do sítio para abrir o evento com o contexto da observação. O UID identifica o perfil público e os IDs das marcações públicas são hashes. Desativar `isPublic` ou mudar o nome de usuário bloqueia o acesso público antigo pelas regras, mesmo antes da próxima sincronização.
+O titular pode ler seus dados privados. Administradores também podem consultar perfis e sítios cadastrados. O perfil público pode incluir o e-mail de contato, o ORCID e o Currículo Lattes informados em **Minha conta**. E-mail de autenticação, tema, coordenadas e identificadores de sítios pessoais ficam fora das cópias em `publicUsers`. Marcações de sítios padrão podem incluir o identificador público do sítio para abrir o evento com o contexto da observação. O UID identifica o perfil público e os IDs das marcações públicas são hashes. Desativar `isPublic` ou mudar o nome de usuário bloqueia o acesso público antigo pelas regras, mesmo antes da próxima sincronização.
 
 O nome de usuário tem de 3 a 30 caracteres: letras minúsculas, números, hífen ou sublinhado, com início e fim alfanuméricos. Perfil e reserva do nome são gravados em uma transação. Ao trocar o nome, a reserva anterior é liberada.
 
@@ -140,15 +146,17 @@ firebase deploy --only firestore:rules --project SEU_PROJECT_ID
 
 ## Busca de predições
 
-A página do sítio permite filtrar datas UTC, duração mínima, queda mínima de magnitude, magnitude máxima da estrela (G), incerteza máxima da trajetória em quilômetros e eventos noturnos. O raio e a altitude mínima vêm do cadastro do sítio.
+A página do sítio permite filtrar por período em UTC, nome ou designação do corpo, ID Gaia da estrela, classe e subclasse dinâmica, altura mínima, faixa de azimute e condição noturna. Também é possível limitar a duração, a queda de magnitude, as magnitudes da estrela (G) e do corpo, a razão entre magnitude G e duração e a incerteza da trajetória em quilômetros.
 
-Ao editar os filtros, a URL recebe `startDate`, `endDate`, `duration`, `drop`, `maxMagnitude`, `maxUncertaintyKm` e `night`. Limites opcionais vazios são removidos da URL. Links restauram os valores; voltar e avançar também refazem a busca. Edições no formulário são consultadas ao clicar em **Aplicar filtros**.
+O raio vem do cadastro do sítio. A altura mínima cadastrada é o valor padrão e pode ser ajustada para a busca. A faixa de azimute pode cruzar o norte, como de 350° a 20°.
 
-O período inicial inclui o dia atual e os sete dias seguintes. O limite da busca é de 93 dias, considerando o dia final completo. Magnitudes menores indicam objetos mais brilhantes; zero e magnitudes negativas são válidos. Um limite ativo exclui eventos sem o respectivo dado numérico.
+A URL guarda os filtros aplicados. Os parâmetros são `startDate`, `endDate`, `object`, `gaiaId`, `dynamicalClass`, `dynamicalSubclass`, `altitude`, `azimuthStart`, `azimuthEnd`, `night`, `duration`, `drop`, `maxMagnitude`, `maxBodyMagnitude`, `maxStarMagnitudePerSecond` e `maxUncertaintyKm`. Os valores de classe e subclasse podem ser selecionados em conjunto e aparecem como parâmetros repetidos. Campos opcionais vazios são omitidos, assim como a altura quando ela coincide com o valor cadastrado. Links restauram os valores. Voltar e avançar também refazem a busca. Para usar os valores editados no formulário, clique em **Aplicar filtros**.
 
-Cada predição exibe duração, queda de magnitude, altitude da estrela, magnitude da estrela (`g_star`) e magnitude aparente do objeto (`apparent_magnitude`). Dados ausentes aparecem como “—”. Datas e horários são apresentados em UTC.
+Por padrão, a data inicial é o dia atual em UTC e a data final fica um mês de calendário depois. Se o mês seguinte tiver menos dias, a data final cai no último dia desse mês. O limite da busca é de 93 dias, considerando o dia final completo. Magnitudes menores indicam objetos mais brilhantes. Zero e magnitudes negativas são válidos. Um limite ativo exclui eventos sem o respectivo dado numérico.
 
-A rota `/api/predictions` usa o occjs com paginação completa (`limit: 'all'`) e filtros geográficos do LIneA. A aplicação verifica também datas, duração, queda de magnitude, magnitude estelar, incerteza, altitude e condição noturna nas coordenadas do sítio. Eventos sem coordenadas estelares válidas são excluídos com aviso.
+Cada predição exibe duração, indicador de qualidade, queda de magnitude, altura e azimute da estrela, magnitude da estrela (`g_star`), magnitude aparente do corpo (`apparent_magnitude`) e magnitude G dividida pela duração. Dados ausentes aparecem como “—”. Datas e horários são apresentados em UTC.
+
+A rota `/api/predictions` usa o occjs com paginação completa (`limit: 'all'`) e filtros geográficos do LIneA. O servidor também aplica filtros sobre os resultados e calcula a altura e o azimute nas coordenadas do sítio. Eventos sem coordenadas estelares válidas são excluídos com aviso.
 
 `PrecisePrediction` adapta o transporte do occjs e usa `lossless-json` para preservar os dígitos de identificadores Gaia grandes. A paginação e os aliases dos parâmetros continuam sob responsabilidade da biblioteca. Revise os testes ao atualizar o SDK.
 

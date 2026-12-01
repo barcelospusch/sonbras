@@ -15,6 +15,32 @@ const query = () =>
     night: "false",
   });
 
+test("object and Gaia filters match designations, names and exact long IDs", () => {
+  const params = query();
+  params.set("gaiaId", "6.234e18");
+  assert.throws(() => parsePredictionQuery(params), /ID Gaia/);
+  params.set("gaiaId", "6234567890123456789");
+  const filters = { ...parsePredictionQuery(params), altitude: -90 };
+  const event = {
+    date_time: "2026-10-20T12:00:00Z",
+    ra_star_candidate: 0,
+    dec_star_candidate: 90,
+    gaia_source_id: filters.gaiaId,
+  };
+  const events = [
+    { ...event, id: 1, name: "Céres", number: 1 },
+    { ...event, id: 2, principal_designation: "1997 CU26" },
+    { ...event, id: 3, provisional_designation: "1997 CU26", gaia_source_id: "6234567890123456788" },
+    { ...event, id: 4, provisional_designation: "1997 CU26", gaia_source_id: Number(filters.gaiaId) },
+  ];
+  const matches = (object, gaiaId = filters.gaiaId) =>
+    filterSitePredictions(events, { ...filters, gaiaId, object }).events.map(({ id }) => id);
+  assert.deepEqual(matches("1997  cu26"), [2]);
+  assert.deepEqual(matches("1997 cu26", ""), [2, 3, 4]);
+  assert.deepEqual(matches("cer"), [1]);
+  assert.deepEqual(matches("1"), [1, 2]);
+});
+
 test("uncertainty filter is optional and rejects invalid bounds", () => {
   const params = query();
   assert.equal(parsePredictionQuery(params).maxUncertaintyKm, null);

@@ -1,4 +1,8 @@
+import { readDynamicalFilter } from "./dynamical-filters.mjs";
+
+const targetFilters = ["object", "gaiaId"];
 const optionalFilters = [
+  ...targetFilters,
   "maxMagnitude",
   "maxUncertaintyKm",
   "azimuthStart",
@@ -7,8 +11,16 @@ const optionalFilters = [
   "maxStarMagnitudePerSecond",
 ];
 
+function oneMonthAfter(start) {
+  const date = new Date(`${start}T00:00:00Z`);
+  const day = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() + 2, 0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
+  return date.toISOString().slice(0, 10);
+}
+
 /** @param {URLSearchParams} params
- * @param {{start:string,end:string,altitude:string,duration:string,drop:string,maxMagnitude:string,maxUncertaintyKm:string,night:boolean}} defaults
+ * @param {{start:string,altitude:string,duration:string,drop:string,maxMagnitude:string,maxUncertaintyKm:string,night:boolean}} defaults
  */
 export function readSiteFilters(params, defaults) {
   /** @param {string} key @param {string} fallback */
@@ -32,9 +44,13 @@ export function readSiteFilters(params, defaults) {
         ? value
         : fallback;
   };
+  const start = date("startDate", defaults.start);
   return {
-    start: date("startDate", defaults.start),
-    end: date("endDate", defaults.end),
+    ...Object.fromEntries(targetFilters.map((key) => [key, params.get(key) ?? ""])),
+    dynamicalClass: readDynamicalFilter(params, "dynamicalClass"),
+    dynamicalSubclass: readDynamicalFilter(params, "dynamicalSubclass"),
+    start,
+    end: date("endDate", oneMonthAfter(start || defaults.start)),
     duration: numeric("duration", defaults.duration),
     drop: numeric("drop", defaults.drop),
     altitude: numeric("altitude", defaults.altitude),
@@ -67,6 +83,10 @@ export function writeSiteFilters(params, filters, defaults) {
   for (const key of optionalFilters) {
     if (!filters[key]) next.delete(key);
     else next.set(key, filters[key]);
+  }
+  for (const key of ["dynamicalClass", "dynamicalSubclass"]) {
+    next.delete(key);
+    for (const value of filters[key] ?? []) next.append(key, value);
   }
   return next;
 }

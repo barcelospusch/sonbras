@@ -3,6 +3,14 @@ import {
   observationHorizontalCoordinates,
   starMagnitudePerSecond,
 } from "./astronomy.mjs";
+
+const normalizeObjectName = (value) => String(value ?? "")
+  .normalize("NFD")
+  .replace(/\p{M}/gu, "")
+  .trim()
+  .replace(/\s+/g, " ")
+  .toLowerCase();
+
 export function filterSitePredictions(
   events,
   {
@@ -14,6 +22,8 @@ export function filterSitePredictions(
     start,
     end,
     night,
+    object = "",
+    gaiaId = "",
     maxMagnitude = /** @type {number | null} */ (null),
     azimuthStart = null,
     azimuthEnd = null,
@@ -23,7 +33,20 @@ export function filterSitePredictions(
   },
 ) {
   let missingCoordinates = 0;
+  const objectName = normalizeObjectName(object);
   const filtered = events
+    .filter((event) => {
+      const sourceId = event.gaia_source_id;
+      if (gaiaId &&
+        (String(sourceId) !== gaiaId ||
+          (typeof sourceId === "number" && !Number.isSafeInteger(sourceId)))) {
+        return false;
+      }
+      return !objectName ||
+        [event.name, event.principal_designation, event.provisional_designation]
+          .some((value) => normalizeObjectName(value).includes(objectName)) ||
+        (event.number != null && String(event.number) === objectName);
+    })
     .map((event) => {
       const position = observationHorizontalCoordinates(event, latitude, longitude);
       return {

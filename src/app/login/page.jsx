@@ -59,43 +59,25 @@ export default function LoginPage() {
   return (
     <Shell>
       <div className="auth-layout">
-        <div className="auth-story">
-          <span className="eyebrow">SEU PONTO DE PARTIDA</span>
-          <h1>
-            Há muito para descobrir.
-            <br />
-            <span className="muted">Comece pelo seu céu.</span>
-          </h1>
+        <div className="auth-illustration">
           <SkyArt />
-          <p>
-            Guarde seus sítios de observação e planeje seu próximo encontro com
-            uma ocultação estelar.
-          </p>
         </div>
         <section className="auth-card">
-          <PlanetIcon size={35} weight="duotone" className="accent" />
-          <h2>
+          <PlanetIcon
+            size={32}
+            weight="duotone"
+            className="accent"
+            aria-hidden="true"
+          />
+          <h1>
             {user
               ? "Você já está conectado"
               : register
-                ? "Crie sua conta"
-                : "Bom ter você por aqui"}
-          </h2>
-          <p className="muted">
-            {register
-              ? "Seu observatório pessoal começa aqui."
-              : "Entre para acessar seus sítios de observação."}
-          </p>
+                ? "Criar conta"
+                : "Entrar"}
+          </h1>
           {!configured ? (
-            <div className="notice">
-              <h3>Conecte seu projeto Firebase</h3>
-              <p>
-                Preencha as variáveis de <code>.env.local</code> conforme{" "}
-                <code>.env.example</code>, habilite os provedores de
-                autenticação e publique as regras do Firestore. As instruções
-                estão no README do projeto.
-              </p>
-            </div>
+            <p className="notice">O acesso à conta está indisponível.</p>
           ) : user ? (
             <Link href="/" className="button">
               Ir para meus sítios <ArrowRightIcon size={18} />
@@ -122,11 +104,11 @@ export default function LoginPage() {
                 <GoogleLogoIcon weight="duotone" size={20} /> Continuar com
                 Google
               </button>
-              <div className="divider">ou entre com seu e-mail</div>
+              <div className="divider">ou</div>
               <form onSubmit={submit}>
                 {register && (
                   <label>
-                    Seu nome
+                    Nome
                     <input
                       name="name"
                       required
@@ -189,8 +171,7 @@ export default function LoginPage() {
                   <ArrowRightIcon size={18} />
                 </button>
               </form>
-              <p className="auth-switch">
-                {register ? "Já tem uma conta?" : "Primeira vez por aqui?"}{" "}
+              <div className="auth-switch">
                 <button
                   className="text-link"
                   onClick={() => {
@@ -199,9 +180,9 @@ export default function LoginPage() {
                     setNotice("");
                   }}
                 >
-                  {register ? "Entrar" : "Criar conta"}
+                  {register ? "Já tenho conta" : "Criar conta"}
                 </button>
-              </p>
+              </div>
             </>
           )}
           {error && (
