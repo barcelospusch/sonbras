@@ -8,8 +8,10 @@ const optionalFilters = [
   "azimuthStart",
   "azimuthEnd",
   "maxBodyMagnitude",
-  "maxStarMagnitudePerSecond",
 ];
+const DAY_MS = 86400000;
+const dayNumber = (date) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
+const dateFromDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
 function oneMonthAfter(start) {
   const date = new Date(`${start}T00:00:00Z`);
@@ -27,7 +29,7 @@ export function readSiteFilters(params, defaults) {
   const date = (key, fallback) => {
     const value = params.get(key);
     if (value === null) return fallback;
-    if (value === "") return "";
+    if (value === "") return fallback;
     const instant = new Date(`${value}T00:00:00Z`);
     return /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(instant.getTime()) &&
@@ -45,19 +47,22 @@ export function readSiteFilters(params, defaults) {
         : fallback;
   };
   const start = date("startDate", defaults.start);
+  const parsedEnd = date("endDate", oneMonthAfter(start || defaults.start));
+  const end = start && parsedEnd
+    ? dateFromDay(Math.max(dayNumber(start), Math.min(dayNumber(parsedEnd), dayNumber(start) + 92)))
+    : parsedEnd;
   return {
     ...Object.fromEntries(targetFilters.map((key) => [key, params.get(key) ?? ""])),
     dynamicalClass: readDynamicalFilter(params, "dynamicalClass"),
     dynamicalSubclass: readDynamicalFilter(params, "dynamicalSubclass"),
     start,
-    end: date("endDate", oneMonthAfter(start || defaults.start)),
+    end,
     duration: numeric("duration", defaults.duration),
     drop: numeric("drop", defaults.drop),
     altitude: numeric("altitude", defaults.altitude),
     azimuthStart: numeric("azimuthStart", ""),
     azimuthEnd: numeric("azimuthEnd", ""),
     maxBodyMagnitude: numeric("maxBodyMagnitude", ""),
-    maxStarMagnitudePerSecond: numeric("maxStarMagnitudePerSecond", ""),
     maxMagnitude: numeric("maxMagnitude", defaults.maxMagnitude),
     maxUncertaintyKm: numeric("maxUncertaintyKm", defaults.maxUncertaintyKm),
     night: params.has("night")
@@ -78,6 +83,7 @@ export function writeSiteFilters(params, filters, defaults) {
   next.set("drop", filters.drop);
   next.set("night", String(filters.night));
   next.delete("maxBodyMagnitudePerSecond");
+  next.delete("maxStarMagnitudePerSecond");
   if (filters.altitude === defaults?.altitude) next.delete("altitude");
   else next.set("altitude", filters.altitude);
   for (const key of optionalFilters) {

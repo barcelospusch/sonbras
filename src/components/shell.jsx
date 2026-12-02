@@ -4,6 +4,7 @@ import {
   GearIcon,
   InfoIcon,
   ListIcon,
+  MagnifyingGlassIcon,
   MapPinIcon,
   PlanetIcon,
   ShieldCheckIcon,
@@ -22,6 +23,7 @@ import { ThemePicker } from "./theme-picker";
 
 const mainLinks = [
   { href: "/", label: "Sítios", icon: MapPinIcon },
+  { href: "/objects", label: "Objetos", icon: MagnifyingGlassIcon },
   { href: "/guide", label: "Guia", icon: CompassIcon },
   { href: "/about", label: "Sobre", icon: InfoIcon },
 ];

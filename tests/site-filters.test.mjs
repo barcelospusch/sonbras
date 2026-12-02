@@ -17,7 +17,6 @@ const defaults = {
   azimuthStart: "",
   azimuthEnd: "",
   maxBodyMagnitude: "",
-  maxStarMagnitudePerSecond: "",
   duration: "0",
   drop: "0",
   maxMagnitude: "",
@@ -49,7 +48,6 @@ test("site filter URLs restore all fields, including zero and disabled nighttime
     azimuthStart: "350",
     azimuthEnd: "20",
     maxBodyMagnitude: "0",
-    maxStarMagnitudePerSecond: "1.25",
     duration: "1.5",
     drop: "2",
     maxMagnitude: "0",
@@ -82,24 +80,39 @@ test("site filter URLs restore all fields, including zero and disabled nighttime
   assert.equal(query.azimuthStart, 350);
   assert.equal(query.azimuthEnd, 20);
   assert.equal(query.maxBodyMagnitude, 0);
-  assert.equal(query.maxStarMagnitudePerSecond, 1.25);
   assert.equal(query.maxMagnitude, 0);
   assert.equal(query.night, false);
   assert.equal(query.duration, 1.5);
 });
 
+test("the selected period is capped at 93 inclusive days", () => {
+  const filters = readSiteFilters(
+    new URLSearchParams("startDate=2026-01-01&endDate=2026-04-30"),
+    defaults,
+  );
+  assert.equal(filters.start, "2026-01-01");
+  assert.equal(filters.end, "2026-04-03");
+
+  const reversed = readSiteFilters(
+    new URLSearchParams("startDate=2026-01-03&endDate=2026-01-01"),
+    defaults,
+  );
+  assert.equal(reversed.end, reversed.start);
+});
+
 test("empty optional limits are removed without deleting unrelated parameters", () => {
   const params = writeSiteFilters(
-    new URLSearchParams("maxMagnitude=15&maxUncertaintyKm=5&source=shared"),
+    new URLSearchParams("maxMagnitude=15&maxUncertaintyKm=5&maxStarMagnitudePerSecond=2&source=shared"),
     defaults,
   );
   assert.equal(params.has("maxMagnitude"), false);
   assert.equal(params.has("maxUncertaintyKm"), false);
+  assert.equal(params.has("maxStarMagnitudePerSecond"), false);
   assert.equal(params.get("source"), "shared");
   assert.deepEqual(readSiteFilters(params, defaults), defaults);
 });
 
-test("invalid URL values fall back safely while empty form drafts remain editable", () => {
+test("invalid or empty URL values fall back safely", () => {
   assert.deepEqual(
     readSiteFilters(
       new URLSearchParams(
@@ -109,11 +122,10 @@ test("invalid URL values fall back safely while empty form drafts remain editabl
     ),
     defaults,
   );
-  const draft = { ...defaults, start: "", duration: "" };
-  assert.deepEqual(
-    readSiteFilters(writeSiteFilters(new URLSearchParams(), draft), defaults),
-    draft,
-  );
+  const draft = { ...defaults, start: "", end: "", duration: "" };
+  assert.equal(readSiteFilters(writeSiteFilters(new URLSearchParams(), draft), defaults).start, defaults.start);
+  assert.equal(readSiteFilters(writeSiteFilters(new URLSearchParams(), draft), defaults).end, defaults.end);
+  assert.equal(readSiteFilters(writeSiteFilters(new URLSearchParams(), draft), defaults).duration, "");
   assert.deepEqual(readSiteFilters(new URLSearchParams(), defaults), defaults);
 });
 

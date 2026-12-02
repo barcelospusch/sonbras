@@ -1,8 +1,5 @@
 import { isNighttime } from "@occjs/occjs";
-import {
-  observationHorizontalCoordinates,
-  starMagnitudePerSecond,
-} from "./astronomy.mjs";
+import { observationHorizontalCoordinates } from "./astronomy.mjs";
 
 const normalizeObjectName = (value) => String(value ?? "")
   .normalize("NFD")
@@ -28,7 +25,6 @@ export function filterSitePredictions(
     azimuthStart = null,
     azimuthEnd = null,
     maxBodyMagnitude = null,
-    maxStarMagnitudePerSecond = null,
     maxUncertaintyKm = /** @type {number | null} */ (null),
   },
 ) {
@@ -51,7 +47,6 @@ export function filterSitePredictions(
       const position = observationHorizontalCoordinates(event, latitude, longitude);
       return {
         ...event,
-        starMagnitudePerSecond: starMagnitudePerSecond(event),
         observationAltitude: position.altitude,
         observationAzimuth: position.azimuth,
       };
@@ -82,12 +77,6 @@ export function filterSitePredictions(
       if (
         maxBodyMagnitude !== null &&
         (!Number.isFinite(bodyMagnitude) || bodyMagnitude > maxBodyMagnitude)
-      )
-        return false;
-      if (
-        maxStarMagnitudePerSecond !== null &&
-        (event.starMagnitudePerSecond === null ||
-          event.starMagnitudePerSecond > maxStarMagnitudePerSecond)
       )
         return false;
       if (

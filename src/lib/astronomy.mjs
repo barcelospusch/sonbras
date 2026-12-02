@@ -80,18 +80,6 @@ export function observationAltitude(event, latitude, longitude) {
   return observationHorizontalCoordinates(event, latitude, longitude).altitude;
 }
 
-export function starMagnitudePerSecond({ g_star, event_duration }) {
-  if (
-    !Number.isFinite(g_star) ||
-    !Number.isFinite(event_duration) ||
-    event_duration <= 0
-  ) {
-    return null;
-  }
-  const ratio = g_star / event_duration;
-  return Number.isFinite(ratio) ? ratio : null;
-}
-
 const oacepExposure = (magnitude) => 10 ** (0.4 * (magnitude - 12.5));
 
 export function occultationQuality({ g_star, event_duration }) {

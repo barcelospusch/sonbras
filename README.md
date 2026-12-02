@@ -146,15 +146,17 @@ firebase deploy --only firestore:rules --project SEU_PROJECT_ID
 
 ## Busca de predições
 
-A página do sítio permite filtrar por período em UTC, nome ou designação do corpo, ID Gaia da estrela, classe e subclasse dinâmica, altura mínima, faixa de azimute e condição noturna. Também é possível limitar a duração, a queda de magnitude, as magnitudes da estrela (G) e do corpo, a razão entre magnitude G e duração e a incerteza da trajetória em quilômetros.
+O menu **Objetos** consulta os detalhes de asteroides por nome, número ou designação provisória usando `Asteroid.byName()`, `Asteroid.byNumber()` ou `Asteroid.byProvisionalDesignation()` da occjs. Como a resposta de asteroides do LIneA não inclui SPK-ID, esse identificador é consultado separadamente na API SBDB do JPL.
+
+A página do sítio permite filtrar por período em UTC em um calendário com extremidades ajustáveis, nome ou designação do corpo, ID Gaia da estrela, classe e subclasse dinâmica, altura mínima, faixa de azimute em um horizonte ilustrado e condição noturna. Também é possível limitar a duração, a queda de magnitude, as magnitudes da estrela (G) e do corpo e a incerteza da trajetória em quilômetros.
 
 O raio vem do cadastro do sítio. A altura mínima cadastrada é o valor padrão e pode ser ajustada para a busca. A faixa de azimute pode cruzar o norte, como de 350° a 20°.
 
-A URL guarda os filtros aplicados. Os parâmetros são `startDate`, `endDate`, `object`, `gaiaId`, `dynamicalClass`, `dynamicalSubclass`, `altitude`, `azimuthStart`, `azimuthEnd`, `night`, `duration`, `drop`, `maxMagnitude`, `maxBodyMagnitude`, `maxStarMagnitudePerSecond` e `maxUncertaintyKm`. Os valores de classe e subclasse podem ser selecionados em conjunto e aparecem como parâmetros repetidos. Campos opcionais vazios são omitidos, assim como a altura quando ela coincide com o valor cadastrado. Links restauram os valores. Voltar e avançar também refazem a busca. Para usar os valores editados no formulário, clique em **Aplicar filtros**.
+A URL guarda os filtros aplicados. Os parâmetros são `startDate`, `endDate`, `object`, `gaiaId`, `dynamicalClass`, `dynamicalSubclass`, `altitude`, `azimuthStart`, `azimuthEnd`, `night`, `duration`, `drop`, `maxMagnitude`, `maxBodyMagnitude` e `maxUncertaintyKm`. Os valores de classe e subclasse podem ser selecionados em conjunto e aparecem como parâmetros repetidos. Campos opcionais vazios são omitidos, assim como a altura quando ela coincide com o valor cadastrado. Links restauram os valores. Voltar e avançar também refazem a busca. Para usar os valores editados no formulário, clique em **Aplicar filtros**.
 
 Por padrão, a data inicial é o dia atual em UTC e a data final fica um mês de calendário depois. Se o mês seguinte tiver menos dias, a data final cai no último dia desse mês. O limite da busca é de 93 dias, considerando o dia final completo. Magnitudes menores indicam objetos mais brilhantes. Zero e magnitudes negativas são válidos. Um limite ativo exclui eventos sem o respectivo dado numérico.
 
-Cada predição exibe duração, indicador de qualidade, queda de magnitude, altura e azimute da estrela, magnitude da estrela (`g_star`), magnitude aparente do corpo (`apparent_magnitude`) e magnitude G dividida pela duração. Dados ausentes aparecem como “—”. Datas e horários são apresentados em UTC.
+Cada predição exibe duração, indicador de qualidade, queda de magnitude, altura e azimute da estrela, magnitude da estrela (`g_star`) e magnitude aparente do corpo (`apparent_magnitude`). Dados ausentes aparecem como “—”. Datas e horários são apresentados em UTC.
 
 A rota `/api/predictions` usa o occjs com paginação completa (`limit: 'all'`) e filtros geográficos do LIneA. O servidor também aplica filtros sobre os resultados e calcula a altura e o azimute nas coordenadas do sítio. Eventos sem coordenadas estelares válidas são excluídos com aviso.
 

@@ -99,13 +99,13 @@ export default function PublicUserPage({ params }) {
   return (
     <Shell>
       {loading ? (
-        <div className="empty-state">
-          <span className="loader" />
-          Carregando perfil…
+        <div className="empty-state" role="status">
+          <span className="loader" aria-hidden="true" />
+          <h1>Carregando perfil…</h1>
         </div>
       ) : !profile ? (
         <div className="empty-state">
-          <UserCircleIcon size={43} weight="duotone" />
+          <UserCircleIcon size={43} weight="duotone" aria-hidden="true" />
           <h1>Perfil indisponível</h1>
           <p role="alert">{error}</p>
           <button

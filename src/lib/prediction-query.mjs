@@ -17,7 +17,6 @@ export function predictionSearchParams(site, filters) {
     azimuthStart: filters.azimuthStart ?? "",
     azimuthEnd: filters.azimuthEnd ?? "",
     maxBodyMagnitude: filters.maxBodyMagnitude ?? "",
-    maxStarMagnitudePerSecond: filters.maxStarMagnitudePerSecond ?? "",
     object: filters.object ?? "",
     gaiaId: filters.gaiaId ?? "",
     night: String(filters.night),
@@ -45,7 +44,6 @@ export function parsePredictionQuery(p) {
   const azimuthStart = optionalNumber("azimuthStart");
   const azimuthEnd = optionalNumber("azimuthEnd");
   const maxBodyMagnitude = optionalNumber("maxBodyMagnitude");
-  const maxStarMagnitudePerSecond = optionalNumber("maxStarMagnitudePerSecond");
   const object = p.get("object")?.trim() ?? "";
   const gaiaId = p.get("gaiaId")?.trim() ?? "";
   const dynamicalClass = readDynamicalFilter(p, "dynamicalClass");
@@ -63,7 +61,7 @@ export function parsePredictionQuery(p) {
     ![latitude, longitude, radius, altitude, duration, drop, span].every(
       Number.isFinite,
     ) ||
-    [maxMagnitude, maxBodyMagnitude, maxStarMagnitudePerSecond].some(
+    [maxMagnitude, maxBodyMagnitude].some(
       (value) => value !== null && !Number.isFinite(value),
     ) ||
     [azimuthStart, azimuthEnd].some(
@@ -100,7 +98,6 @@ export function parsePredictionQuery(p) {
     azimuthStart,
     azimuthEnd,
     maxBodyMagnitude,
-    maxStarMagnitudePerSecond,
     object,
     gaiaId,
     dynamicalClass,

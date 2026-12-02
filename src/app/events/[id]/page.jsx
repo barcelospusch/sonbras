@@ -87,7 +87,7 @@ export default function EventPage({ params }) {
       </Link>
       {error ? (
         <div className="empty-state">
-          <h2>Não foi possível abrir o evento</h2>
+          <h1>Não foi possível abrir o evento</h1>
           <p role="alert" className="error">
             {error}
           </p>
@@ -103,13 +103,14 @@ export default function EventPage({ params }) {
             target="_blank"
             rel="noreferrer"
           >
-            Consultar no LIneA <ArrowUpRightIcon size={17} />
+            Consultar no LIneA
+            <ArrowUpRightIcon size={17} aria-hidden="true" />
           </a>
         </div>
       ) : !event ? (
-        <div className="empty-state">
-          <span className="loader" />
-          <h3>Carregando evento…</h3>
+        <div className="empty-state" role="status">
+          <span className="loader" aria-hidden="true" />
+          <h1>Carregando evento…</h1>
         </div>
       ) : (
         <>
@@ -153,7 +154,8 @@ export default function EventPage({ params }) {
                 target="_blank"
                 rel="noreferrer"
               >
-                Ver no LIneA <ArrowUpRightIcon size={16} />
+                Ver no LIneA
+                <ArrowUpRightIcon size={16} aria-hidden="true" />
               </a>
             </div>
             <div className="event-hero-map-column">

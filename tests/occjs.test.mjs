@@ -139,7 +139,7 @@ test("azimuth accepts a range across north and rejects out-of-range bounds", () 
   assert.throws(() => parsePredictionQuery(params));
 });
 
-test("body limit uses apparent magnitude and the displayed ratio uses stellar G", () => {
+test("body magnitude limit uses the apparent magnitude", () => {
   const filters = { ...parsePredictionQuery(query()), altitude: -90 };
   const event = {
     date_time: "2026-10-20T12:00:00Z",
@@ -150,14 +150,9 @@ test("body limit uses apparent magnitude and the displayed ratio uses stellar G"
     .map(([apparent_magnitude, g_star, event_duration], id) => ({
       ...event, id, apparent_magnitude, g_star, event_duration,
     }));
-  assert.deepEqual(
-    filterSitePredictions(events, filters).events.map((event) => event.starMagnitudePerSecond),
-    [2, 5, 1, null, null],
-  );
   const result = filterSitePredictions(events, {
     ...filters,
     maxBodyMagnitude: 10,
-    maxStarMagnitudePerSecond: 2,
   });
-  assert.deepEqual(result.events.map(({ id }) => id), [0]);
+  assert.deepEqual(result.events.map(({ id }) => id), [0, 1, 3, 4]);
 });

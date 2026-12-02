@@ -13,7 +13,6 @@ import {
   QuestionIcon,
   WarningIcon,
   XCircleIcon,
-  ShootingStarIcon,
   CrosshairIcon,
   FunnelSimpleIcon,
   GlobeHemisphereWestIcon,
@@ -22,6 +21,8 @@ import {
   BroadcastIcon,
   BinocularsIcon,
   TrendDownIcon,
+  StarIcon,
+  PlanetIcon,
 } from "@phosphor-icons/react";
 import { EventPastBadge } from "@/components/event-past-badge";
 import { ShadowDot, ShadowLegend } from "@/components/shadow-dot";
@@ -119,22 +120,241 @@ function DynamicalDropdown({ name, label, placeholder, selected, onChange }) {
   );
 }
 const horizonFilters = [
-  { name: "altitude", label: "Altura mínima (°)", min: 0, max: 90, required: true },
-  { name: "azimuthStart", label: "Azimute inicial (°)", min: 0, max: 360 },
-  { name: "azimuthEnd", label: "Azimute final (°)", min: 0, max: 360 },
+  { name: "altitude", label: "Altura mínima", min: 0, max: 90, step: 1 },
+  { name: "azimuthStart", label: "Azimute inicial", min: 0, max: 360, step: 1 },
+  { name: "azimuthEnd", label: "Azimute final", min: 0, max: 360, step: 1 },
 ];
 const signalFilters = [
   { name: "duration", label: "Duração mínima (s)", min: 0, required: true },
   { name: "drop", label: "Queda mínima de magnitude", min: 0, required: true },
   { name: "maxMagnitude", label: "Magnitude máxima da estrela (G)" },
   { name: "maxBodyMagnitude", label: "Magnitude máxima do corpo" },
-  { name: "maxStarMagnitudePerSecond", label: "Magnitude G / duração (máx.)" },
   {
     name: "maxUncertaintyKm",
     label: "Incerteza máxima da trajetória (km)",
     min: 0,
   },
 ];
+
+const DAY_MS = 86400000;
+const MAX_RANGE_DAYS = 93;
+const dayNumber = (date) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
+const dateFromDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+const monthFromDate = (date) => date.slice(0, 7);
+
+function DateRangeCalendar({ filters, setFilterValue }) {
+  const [month, setMonth] = useState(() => monthFromDate(filters.start || new Date().toISOString().slice(0, 10)));
+  const [endpoint, setEndpoint] = useState("start");
+  const dragging = useRef(null);
+  useEffect(() => {
+    const finishDragging = () => { dragging.current = null; };
+    window.addEventListener("pointerup", finishDragging);
+    window.addEventListener("pointercancel", finishDragging);
+    return () => {
+      window.removeEventListener("pointerup", finishDragging);
+      window.removeEventListener("pointercancel", finishDragging);
+    };
+  }, []);
+  const currentStart = filters.start || filters.end || new Date().toISOString().slice(0, 10);
+  const currentEnd = filters.end || currentStart;
+  const [year, monthIndex] = month.split("-").map(Number);
+  const monthDate = new Date(Date.UTC(year, monthIndex - 1, 1));
+  const daysInMonth = new Date(Date.UTC(year, monthIndex, 0)).getUTCDate();
+  const offset = (monthDate.getUTCDay() + 6) % 7;
+  const startDay = dayNumber(currentStart);
+  const endDay = dayNumber(currentEnd);
+  const rangeLength = endDay - startDay + 1;
+  const monthLabel = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(monthDate);
+
+  function moveEndpoint(which, date) {
+    const candidate = dayNumber(date);
+    if (!Number.isFinite(candidate)) return;
+    if (which === "start") {
+      const next = Math.max(endDay - (MAX_RANGE_DAYS - 1), Math.min(candidate, endDay));
+      setFilterValue("start", dateFromDay(next));
+    } else {
+      const next = Math.min(startDay + (MAX_RANGE_DAYS - 1), Math.max(candidate, startDay));
+      setFilterValue("end", dateFromDay(next));
+    }
+  }
+
+  function moveMonth(amount) {
+    setMonth(new Date(Date.UTC(year, monthIndex - 1 + amount, 1)).toISOString().slice(0, 7));
+  }
+
+  function handlePointerMove(event) {
+    if (!dragging.current) return;
+    const day = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest("[data-calendar-date]");
+    if (day?.dataset.calendarDate) moveEndpoint(dragging.current, day.dataset.calendarDate);
+  }
+
+  const cells = Array.from({ length: offset + daysInMonth }, (_, index) => {
+    if (index < offset) return <span className="date-calendar-empty" key={`empty-${index}`} aria-hidden="true" />;
+    const day = index - offset + 1;
+    const date = `${month}-${String(day).padStart(2, "0")}`;
+    const value = dayNumber(date);
+    const isStart = value === startDay;
+    const isEnd = value === endDay;
+    const selected = value >= startDay && value <= endDay;
+    const className = [
+      "date-calendar-day",
+      selected && "is-selected",
+      isStart && "is-start",
+      isEnd && "is-end",
+    ].filter(Boolean).join(" ");
+    const label = `${day} de ${monthLabel}${isStart ? ", início" : ""}${isEnd ? ", fim" : ""}`;
+    return (
+      <button
+        key={date}
+        type="button"
+        className={className}
+        data-calendar-date={date}
+        aria-label={label}
+        aria-pressed={selected}
+        onClick={() => {
+          if (isStart || isEnd) {
+            setEndpoint(isStart && isEnd ? endpoint : isStart ? "start" : "end");
+            return;
+          }
+          moveEndpoint(endpoint, date);
+        }}
+        onPointerDown={(event) => {
+          if (!isStart && !isEnd) return;
+          event.preventDefault();
+          dragging.current = isStart && isEnd ? endpoint : isStart ? "start" : "end";
+          setEndpoint(dragging.current);
+        }}
+      >
+        <span>{day}</span>
+        {(isStart || isEnd) && <small>{isStart ? "Início" : "Fim"}</small>}
+      </button>
+    );
+  });
+
+  return (
+    <div
+      className="date-range-calendar"
+      onPointerMove={handlePointerMove}
+    >
+      <div className="date-calendar-heading">
+        <button type="button" className="icon-button" aria-label="Mês anterior" onClick={() => moveMonth(-1)}>
+          <ArrowLeftIcon size={18} aria-hidden="true" />
+        </button>
+        <strong>{monthLabel}</strong>
+        <button type="button" className="icon-button" aria-label="Próximo mês" onClick={() => moveMonth(1)}>
+          <ArrowRightIcon size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="date-calendar-grid" role="group" aria-label={`Dias de ${monthLabel}`}>
+        {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((day) => (
+          <span className="date-calendar-weekday" key={day}>{day}</span>
+        ))}
+        {cells}
+      </div>
+      <div className="date-range-summary">
+        <div>
+          <span>Período selecionado</span>
+          <strong>{currentStart} — {currentEnd}</strong>
+        </div>
+        <span>{rangeLength} dias</span>
+      </div>
+      <div className="date-range-endpoints" role="group" aria-label="Escolher extremidade do período">
+        <button
+          type="button"
+          className={endpoint === "start" ? "is-active" : ""}
+          aria-pressed={endpoint === "start"}
+          onClick={() => {
+            setEndpoint("start");
+            setMonth(monthFromDate(currentStart));
+          }}
+        >
+          Mover início
+        </button>
+        <button
+          type="button"
+          className={endpoint === "end" ? "is-active" : ""}
+          aria-pressed={endpoint === "end"}
+          onClick={() => {
+            setEndpoint("end");
+            setMonth(monthFromDate(currentEnd));
+          }}
+        >
+          Mover fim
+        </button>
+      </div>
+      <p className="field-hint">Arraste para selecionar o período. Limite de 93 dias.</p>
+    </div>
+  );
+}
+
+function HorizonControl({ filters, setFilterValue }) {
+  const altitude = Number(filters.altitude) || 0;
+  const azimuthStart = filters.azimuthStart === "" ? 0 : Number(filters.azimuthStart);
+  const azimuthEnd = filters.azimuthEnd === "" ? 360 : Number(filters.azimuthEnd);
+  const azimuthPoint = (radians) => [
+    150 + 112 * Math.sin(radians),
+    142 - 32 * Math.cos(radians),
+  ];
+  const rangePoints = [];
+  let span = (azimuthEnd - azimuthStart + 360) % 360;
+  if (span === 0 && azimuthEnd === 360 && azimuthStart === 0) span = 360;
+  for (let step = 0; step <= Math.max(1, Math.ceil(span / 8)); step++) {
+    const radians = ((azimuthStart + (span * step) / Math.max(1, Math.ceil(span / 8))) * Math.PI) / 180;
+    rangePoints.push(azimuthPoint(radians));
+  }
+  const sector = span > 0
+    ? `M 150 142 L ${rangePoints.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L ")} Z`
+    : "";
+  const altitudeY = 142 - (altitude / 90) * 102;
+
+  return (
+    <div className="horizon-control">
+      <svg className="horizon-illustration" viewBox="0 0 300 190" role="img" aria-labelledby="horizon-title horizon-description">
+        <title id="horizon-title">Horizonte tridimensional do sítio</title>
+        <desc id="horizon-description">
+          Altura mínima de {altitude} graus e azimute entre {azimuthStart} e {azimuthEnd} graus.
+        </desc>
+        <path className="horizon-dome" d="M 38 142 C 58 34, 242 34, 262 142" />
+        <path className="horizon-grid" d="M 56 110 Q 150 140 244 110 M 70 82 Q 150 112 230 82 M 94 58 Q 150 78 206 58" />
+        <ellipse className="horizon-ground" cx="150" cy="142" rx="112" ry="32" />
+        <path className="horizon-ground-grid" d="M 38 142 Q 150 80 262 142 M 72 160 Q 150 120 228 160 M 150 110 V 174 M 94 118 Q 110 145 118 172 M 206 118 Q 190 145 182 172" />
+        {sector && <path className="horizon-azimuth-sector" d={sector} />}
+        <path className="horizon-altitude-line" d={`M 52 ${altitudeY.toFixed(1)} Q 150 ${(altitudeY + 13).toFixed(1)} 248 ${altitudeY.toFixed(1)}`} />
+        <path className="horizon-altitude-ray" d={`M 150 142 L 150 ${(altitudeY - 5).toFixed(1)}`} />
+        <circle className="horizon-observer" cx="150" cy="142" r="4" />
+      </svg>
+      <div className="horizon-sliders">
+        {horizonFilters.map((field) => {
+          const value = field.name === "azimuthStart"
+            ? azimuthStart
+            : field.name === "azimuthEnd"
+              ? azimuthEnd
+              : altitude;
+          return (
+            <label className="horizon-slider" key={field.name}>
+              <span>{field.label} <strong>{value}°</strong></span>
+              <input
+                type="range"
+                min={field.min}
+                max={field.max}
+                step={field.step}
+                value={value}
+                aria-label={`${field.label} em graus`}
+                onChange={(event) => setFilterValue(field.name, event.target.value)}
+              />
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 function EventMapThumbnail({ id }) {
   const [unavailable, setUnavailable] = useState(false);
   return (
@@ -169,20 +389,21 @@ export function SitePage({ params, publicSite = false }) {
         <ArrowLeftIcon size={17} /> {publicSite ? "Sítios padrão" : "Meus sítios"}
       </Link>
       {loading ? (
-        <div className="empty-state">
-          <span className="loader" />
-          Carregando sítios
+        <div className="empty-state" role="status">
+          <span className="loader" aria-hidden="true" />
+          <h1>Carregando sítio…</h1>
         </div>
       ) : siteError ? (
-        <p className="error" role="alert">
-          {siteError}
-        </p>
+        <div className="empty-state">
+          <h1>Não foi possível carregar o sítio</h1>
+          <p className="error" role="alert">{siteError}</p>
+        </div>
       ) : !site ? (
         <div className="empty-state">
-          <MapPinIcon size={35} weight="duotone" />
-          <h2>
+          <MapPinIcon size={35} weight="duotone" aria-hidden="true" />
+          <h1>
             {publicSite || user ? "Sítio não encontrado" : "Acesse sua conta para continuar"}
-          </h2>
+          </h1>
           <p>
             {publicSite ? "Este sítio padrão não está disponível." : user
               ? "Este sítio não está disponível na sua conta."
@@ -245,6 +466,24 @@ function Predictions({ site, publicSite }) {
     new URLSearchParams(searchParams.toString()),
     defaults,
   );
+  const objectFilterSummary = [
+    filters.object && `Objeto: ${filters.object}`,
+    filters.gaiaId && `Gaia: ${filters.gaiaId}`,
+    filters.dynamicalClass.length && `${filters.dynamicalClass.length} classe(s)`,
+    filters.dynamicalSubclass.length && `${filters.dynamicalSubclass.length} subclasse(s)`,
+  ].filter(Boolean).join(" · ") || "Todos os objetos e classes";
+  const horizonFilterSummary = [
+    `Altura ≥ ${filters.altitude || site.minObservationAltitude}°`,
+    `Az. ${filters.azimuthStart || 0}°–${filters.azimuthEnd || 360}°`,
+    filters.night ? "Só à noite" : "Dia e noite",
+  ].join(" · ");
+  const signalFilterSummary = [
+    `Duração ≥ ${filters.duration || 0} s`,
+    `Queda ≥ ${filters.drop || 0} mag`,
+    filters.maxMagnitude !== "" && `Estrela ≤ ${filters.maxMagnitude} G`,
+    filters.maxBodyMagnitude !== "" && `Objeto ≤ ${filters.maxBodyMagnitude} mag`,
+    filters.maxUncertaintyKm !== "" && `Incerteza ≤ ${filters.maxUncertaintyKm} km`,
+  ].filter(Boolean).join(" · ");
   const editingUrl = useRef(false);
   function updateUrl(next, push = false) {
     const url = new URL(window.location.href);
@@ -273,7 +512,12 @@ function Predictions({ site, publicSite }) {
   function numericFields(fields) {
     return fields.map((field) => (
       <label key={field.name}>
-        {field.label}
+        <span className="prediction-filter-label">
+          {field.name === "drop" && <TrendDownIcon size={16} weight="duotone" aria-hidden="true" />}
+          {field.name === "maxMagnitude" && <StarIcon size={16} weight="duotone" aria-hidden="true" />}
+          {field.name === "maxBodyMagnitude" && <PlanetIcon size={16} weight="duotone" aria-hidden="true" />}
+          {field.label}
+        </span>
         <input
           type="number"
           min={field.min}
@@ -342,93 +586,99 @@ function Predictions({ site, publicSite }) {
   }, []); // Form edits update the URL; Apply and history navigation run the search.
   return (
     <>
-      <section className="filter-panel">
+      <section className="filter-panel site-filter-panel">
         <div className="filter-title">
           <FunnelSimpleIcon weight="duotone" size={21} />
           <h2>Filtros de predições</h2>
+          <span>Ajuste os campos e aplique os filtros</span>
         </div>
         <form onSubmit={search} className="prediction-filters">
           <div className="prediction-filter-groups">
-            <fieldset>
-              <legend>Período em UTC</legend>
-              <div className="prediction-filter-fields">
-                {[
-                  { name: "start", label: "Data inicial" },
-                  { name: "end", label: "Data final" },
-                ].map((field) => (
-                  <label key={field.name}>
-                    {field.label}
-                    <input
-                      type="date"
-                      required
-                      min={field.name === "end" ? filters.start : undefined}
-                      value={filters[field.name]}
-                      onChange={(event) => setFilterValue(field.name, event.target.value)}
-                    />
-                  </label>
-                ))}
+            <section className="prediction-filter-section prediction-filter-period">
+              <div className="prediction-filter-section-heading">
+                <span className="prediction-filter-section-title">
+                  <CalendarBlankIcon size={19} weight="duotone" aria-hidden="true" />
+                  <span><strong>Período em UTC</strong></span>
+                </span>
               </div>
-              <p className="field-hint">Até 93 dias, incluindo a data final.</p>
-            </fieldset>
-            <fieldset>
-              <legend>Objeto e estrela</legend>
-              <div className="prediction-filter-fields">
-                {targetFilters.map((field) => (
-                  <label key={field.name}>
-                    {field.label}
-                    <input
-                      type="text"
-                      inputMode={field.inputMode}
-                      pattern={field.pattern}
-                      placeholder={field.placeholder}
-                      value={filters[field.name]}
-                      onChange={(event) => setFilterValue(field.name, event.target.value)}
-                    />
-                  </label>
-                ))}
-                <DynamicalDropdown
-                  name="dynamicalClass"
-                  label="Classe dinâmica"
-                  placeholder="Todas as classes"
-                  selected={filters.dynamicalClass}
-                  onChange={(option, checked) => toggleDynamicalFilter("dynamicalClass", option, checked)}
-                />
-                <DynamicalDropdown
-                  name="dynamicalSubclass"
-                  label="Subclasse dinâmica"
-                  placeholder="Todas as subclasses"
-                  selected={filters.dynamicalSubclass}
-                  onChange={(option, checked) => toggleDynamicalFilter("dynamicalSubclass", option, checked)}
-                />
+              <div className="prediction-filter-content">
+                <DateRangeCalendar filters={filters} setFilterValue={setFilterValue} />
               </div>
-            </fieldset>
-            <fieldset>
-              <legend>Horizonte do sítio</legend>
-              <div className="prediction-filter-fields">
-                {numericFields(horizonFilters)}
-                <label className="checkbox-label prediction-night-filter">
-                  <input
-                    type="checkbox"
-                    checked={filters.night}
-                    onChange={(event) => setFilterValue("night", event.target.checked)}
+            </section>
+            <section className="prediction-filter-section prediction-filter-object">
+              <div className="prediction-filter-section-heading">
+                <span className="prediction-filter-section-title">
+                  <GlobeHemisphereWestIcon size={19} weight="duotone" aria-hidden="true" />
+                  <span><strong>Objeto e estrela</strong><small>{objectFilterSummary}</small></span>
+                </span>
+              </div>
+              <div className="prediction-filter-content">
+                <div className="prediction-filter-fields">
+                  {targetFilters.map((field) => (
+                    <label key={field.name}>
+                      {field.label}
+                      <input
+                        type="text"
+                        inputMode={field.inputMode}
+                        pattern={field.pattern}
+                        placeholder={field.placeholder}
+                        value={filters[field.name]}
+                        onChange={(event) => setFilterValue(field.name, event.target.value)}
+                      />
+                    </label>
+                  ))}
+                  <DynamicalDropdown
+                    name="dynamicalClass"
+                    label="Classe dinâmica"
+                    placeholder="Todas as classes"
+                    selected={filters.dynamicalClass}
+                    onChange={(option, checked) => toggleDynamicalFilter("dynamicalClass", option, checked)}
                   />
-                  Apenas eventos noturnos
-                </label>
+                  <DynamicalDropdown
+                    name="dynamicalSubclass"
+                    label="Subclasse dinâmica"
+                    placeholder="Todas as subclasses"
+                    selected={filters.dynamicalSubclass}
+                    onChange={(option, checked) => toggleDynamicalFilter("dynamicalSubclass", option, checked)}
+                  />
+                </div>
               </div>
-              <p className="field-hint">
-                O azimute parte do norte e aumenta no sentido horário. Para cruzar o norte,
-                use um início maior que o fim (350° a 20°, por exemplo).
-              </p>
-            </fieldset>
-            <fieldset>
-              <legend>Duração, brilho e incerteza</legend>
-              <div className="prediction-filter-fields">
-                {numericFields(signalFilters)}
+            </section>
+            <section className="prediction-filter-section prediction-filter-horizon">
+              <div className="prediction-filter-section-heading">
+                <span className="prediction-filter-section-title">
+                  <AngleIcon size={19} weight="duotone" aria-hidden="true" />
+                  <span><strong>Horizonte do sítio</strong><small>{horizonFilterSummary}</small></span>
+                </span>
               </div>
-              <p className="field-hint">
-                A relação usa a magnitude Gaia G dividida pela duração em segundos.
-              </p>
-            </fieldset>
+              <div className="prediction-filter-content">
+                <div className="prediction-filter-fields horizon-filter-fields">
+                  <HorizonControl filters={filters} setFilterValue={setFilterValue} />
+                  <label className="checkbox-label prediction-night-filter">
+                    <input
+                      type="checkbox"
+                      checked={filters.night}
+                      onChange={(event) => setFilterValue("night", event.target.checked)}
+                    />
+                    Apenas eventos noturnos
+                  </label>
+                </div>
+                <p className="field-hint">Azimute a partir do norte, no sentido horário. Use início maior que o fim para cruzar o norte.</p>
+              </div>
+            </section>
+            <section className="prediction-filter-section prediction-filter-signal">
+              <div className="prediction-filter-section-heading">
+                <span className="prediction-filter-section-title">
+                  <TrendDownIcon size={19} weight="duotone" aria-hidden="true" />
+                  <span><strong>Duração, brilho e incerteza</strong><small>{signalFilterSummary}</small></span>
+                </span>
+              </div>
+              <div className="prediction-filter-content">
+                <div className="prediction-filter-fields">
+                  {numericFields(signalFilters)}
+                </div>
+              </div>
+            </section>
           </div>
           <div className="prediction-filter-actions">
             <button className="button" disabled={busy}>
@@ -511,14 +761,14 @@ function Predictions({ site, publicSite }) {
                         <span
                           key={o.id}
                           className={`observation-tag tag-${o.tag}`}
-                        >
+                        >ll
                           {tagLabels[o.tag]}
                         </span>
                       ))}
                     <EventPastBadge dateTime={event.date_time} />
                     <span>
                       <CalendarBlankIcon size={14} weight="duotone" />
-                      {utcDate(event.date_time)} UTC
+                      {utcDate(event.date_time)} · {new Date(event.date_time).toISOString().slice(11, 16)} UTC
                     </span>
                   </div>
                 </div>
@@ -534,7 +784,8 @@ function Predictions({ site, publicSite }) {
                   <span>Mag drop</span>
                   <strong>
                     <TrendDownIcon size={16} weight="duotone" aria-hidden="true" />
-                    {number(event.magnitude_drop, 2)} mag</strong>
+                    {number(event.magnitude_drop, 2)} mag
+                  </strong>
                 </div>
                 <div className="event-metric">
                   <span>Alt. / Az.</span>
@@ -545,20 +796,11 @@ function Predictions({ site, publicSite }) {
                 </div>
                 <div className="event-metric">
                   <span>Mag estrela (G)</span>
-                  <strong>{number(event.g_star, 2)} mag</strong>
+                  <strong><StarIcon size={16} weight="duotone" aria-hidden="true" />{number(event.g_star, 2)} mag</strong>
                 </div>
                 <div className="event-metric">
                   <span>Mag objeto</span>
-                  <strong>{number(event.apparent_magnitude, 2)} mag</strong>
-                </div>
-                <div className="event-metric">
-                  <span>Mag G / duração</span>
-                  <strong>
-                    <ShootingStarIcon size={16} weight="duotone" aria-hidden="true" />
-                    {Number.isFinite(event.starMagnitudePerSecond)
-                      ? `${number(event.starMagnitudePerSecond, 3)} mag/s`
-                      : "—"}
-                  </strong>
+                  <strong><PlanetIcon size={16} weight="duotone" aria-hidden="true" />{number(event.apparent_magnitude, 2)} mag</strong>
                 </div>
                 <ArrowRightIcon className="event-arrow" size={21} />
               </Link>
